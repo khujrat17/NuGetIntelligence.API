@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <NoWarn>$(NoWarn);1591</NoWarn>
+    <RootNamespace>NuGetIntelligence.API</RootNamespace>
+    <AssemblyName>NuGetIntelligence.API</AssemblyName>
+    <Description>AI-powered NuGet package intelligence API</Description>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- Swagger / OpenAPI -->
+    <PackageReference Include="Swashbuckle.AspNetCore" Version="6.5.0" />
+
+    <!-- Already in .NET 8 SDK, listed for clarity -->
+    <!-- Microsoft.AspNetCore.RateLimiting is built into .NET 7+ -->
+    <!-- Microsoft.Extensions.Caching.Memory is part of ASP.NET Core -->
+  </ItemGroup>
+
+</Project>

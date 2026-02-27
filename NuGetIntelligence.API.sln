@@ -1,0 +1,25 @@
+﻿
+Microsoft Visual Studio Solution File, Format Version 12.00
+# Visual Studio Version 18
+VisualStudioVersion = 18.2.11415.280 d18.0
+MinimumVisualStudioVersion = 10.0.40219.1
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "NuGetIntelligence.API", "NuGetIntelligence.API.csproj", "{00304EBB-2465-0B0F-2963-269C8CF2D293}"
+EndProject
+Global
+	GlobalSection(SolutionConfigurationPlatforms) = preSolution
+		Debug|Any CPU = Debug|Any CPU
+		Release|Any CPU = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{00304EBB-2465-0B0F-2963-269C8CF2D293}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{00304EBB-2465-0B0F-2963-269C8CF2D293}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{00304EBB-2465-0B0F-2963-269C8CF2D293}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{00304EBB-2465-0B0F-2963-269C8CF2D293}.Release|Any CPU.Build.0 = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(SolutionProperties) = preSolution
+		HideSolutionNode = FALSE
+	EndGlobalSection
+	GlobalSection(ExtensibilityGlobals) = postSolution
+		SolutionGuid = {27CE1DA7-CE90-41AD-BE55-A25D7B52CA48}
+	EndGlobalSection
+EndGlobal

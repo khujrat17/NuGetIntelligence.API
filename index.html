@@ -1,0 +1,1218 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>NuGet Intelligence — AI Package Advisor</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=IBM+Plex+Mono:wght@400;500;600&family=Geist:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --ink:       #0d0f14;
+      --ink-2:     #1a1e2a;
+      --ink-3:     #252b3b;
+      --border:    rgba(255,255,255,0.06);
+      --text:      #dde2ee;
+      --muted:     #7a849c;
+      --faint:     #3d4560;
+      --gold:      #d4a853;
+      --gold-glow: rgba(212,168,83,0.12);
+      --blue:      #5b9cf6;
+      --cyan:      #3dd6c3;
+      --red:       #f26464;
+      --green:     #52d68a;
+      --amber:     #f5a623;
+    }
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'Geist', sans-serif;
+      background: var(--ink);
+      color: var(--text);
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    /* ── NOISE OVERLAY ─────────────────────────────────── */
+    body::before {
+      content: '';
+      position: fixed; inset: 0;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='300' height='300'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.75' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='300' height='300' filter='url(%23n)' opacity='0.04'/%3E%3C/svg%3E");
+      pointer-events: none; z-index: 0; opacity: 0.5;
+    }
+
+    /* ── HEADER ────────────────────────────────────────── */
+    header {
+      position: relative; z-index: 10;
+      padding: 2.5rem 2rem 1.5rem;
+      text-align: center;
+      border-bottom: 1px solid var(--border);
+      background: linear-gradient(180deg, rgba(212,168,83,0.04) 0%, transparent 100%);
+    }
+
+    .logo-mark {
+      display: inline-flex; align-items: center; gap: 10px;
+      margin-bottom: 0.75rem;
+    }
+
+    .logo-icon {
+      width: 36px; height: 36px;
+      background: linear-gradient(135deg, var(--gold), #e8c370);
+      border-radius: 8px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 1.1rem;
+    }
+
+    .logo-text {
+      font-family: 'Instrument Serif', serif;
+      font-size: 1.5rem;
+      color: var(--text);
+      letter-spacing: -0.02em;
+    }
+
+    .logo-text span { color: var(--gold); }
+
+    header p {
+      font-size: 0.82rem; color: var(--muted);
+      letter-spacing: 0.04em; text-transform: uppercase;
+    }
+
+    /* ── MAIN LAYOUT ───────────────────────────────────── */
+    main {
+      position: relative; z-index: 1;
+      max-width: 1100px;
+      margin: 0 auto;
+      padding: 2rem 1.5rem;
+    }
+
+    /* ── SEARCH BAR ────────────────────────────────────── */
+    .search-section {
+      margin-bottom: 2rem;
+    }
+
+    .search-label {
+      display: block;
+      font-family: 'IBM Plex Mono', monospace;
+      font-size: 0.7rem; font-weight: 500;
+      text-transform: uppercase; letter-spacing: 1.5px;
+      color: var(--muted); margin-bottom: 0.6rem;
+    }
+
+    .search-box {
+      display: flex; gap: 0;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      overflow: hidden;
+      background: var(--ink-2);
+      box-shadow: 0 0 0 1px transparent;
+      transition: box-shadow 0.2s, border-color 0.2s;
+    }
+
+    .search-box:focus-within {
+      border-color: rgba(212,168,83,0.4);
+      box-shadow: 0 0 0 4px var(--gold-glow);
+    }
+
+    .search-prefix {
+      padding: 0 1rem;
+      display: flex; align-items: center;
+      color: var(--gold); font-size: 1rem;
+      border-right: 1px solid var(--border);
+      background: rgba(212,168,83,0.05);
+      flex-shrink: 0;
+    }
+
+    #searchInput {
+      flex: 1;
+      background: transparent;
+      border: none; outline: none;
+      color: var(--text);
+      font-family: 'Geist', sans-serif;
+      font-size: 1rem;
+      padding: 0.9rem 1rem;
+    }
+
+    #searchInput::placeholder { color: var(--faint); }
+
+    .search-btn {
+      padding: 0 1.5rem;
+      background: linear-gradient(135deg, var(--gold), #c89640);
+      border: none; cursor: pointer;
+      color: var(--ink);
+      font-family: 'Geist', sans-serif;
+      font-size: 0.85rem; font-weight: 700;
+      letter-spacing: 0.5px;
+      transition: opacity 0.2s, transform 0.1s;
+      white-space: nowrap;
+    }
+
+    .search-btn:hover { opacity: 0.9; }
+    .search-btn:active { transform: scale(0.98); }
+    .search-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+
+    /* ── OPTION ROW ────────────────────────────────────── */
+    .options-row {
+      display: flex; flex-wrap: wrap; gap: 1rem;
+      margin-top: 0.8rem; align-items: center;
+    }
+
+    .opt-group {
+      display: flex; align-items: center; gap: 6px;
+      font-size: 0.78rem; color: var(--muted);
+    }
+
+    .opt-group select, .opt-group input[type=checkbox] {
+      background: var(--ink-2);
+      border: 1px solid var(--border);
+      color: var(--text);
+      border-radius: 6px;
+      padding: 4px 8px;
+      font-family: 'Geist', sans-serif;
+      font-size: 0.78rem;
+    }
+
+    .opt-group input[type=checkbox] { width: 14px; height: 14px; }
+
+    /* ── QUICK EXAMPLES ─────────────────────────────────── */
+    .examples {
+      margin-top: 0.8rem;
+      display: flex; flex-wrap: wrap; gap: 0.4rem;
+    }
+
+    .example-chip {
+      padding: 4px 10px;
+      background: rgba(255,255,255,0.04);
+      border: 1px solid var(--border);
+      border-radius: 99px;
+      font-size: 0.72rem; color: var(--muted);
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+
+    .example-chip:hover {
+      background: var(--gold-glow);
+      border-color: rgba(212,168,83,0.3);
+      color: var(--gold);
+    }
+
+    /* ── MODE TABS ──────────────────────────────────────── */
+    .tabs {
+      display: flex; gap: 0;
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 1.5rem;
+    }
+
+    .tab {
+      padding: 0.6rem 1.2rem;
+      font-size: 0.8rem; font-weight: 500;
+      color: var(--muted); cursor: pointer;
+      border-bottom: 2px solid transparent;
+      transition: all 0.15s;
+      letter-spacing: 0.3px;
+      user-select: none;
+    }
+
+    .tab.active {
+      color: var(--gold);
+      border-bottom-color: var(--gold);
+    }
+
+    .tab:hover:not(.active) { color: var(--text); }
+
+    /* ── LOADING ────────────────────────────────────────── */
+    .loading {
+      display: none;
+      text-align: center; padding: 3rem;
+    }
+
+    .spinner {
+      width: 40px; height: 40px;
+      border: 2px solid var(--border);
+      border-top-color: var(--gold);
+      border-radius: 50%;
+      animation: spin 0.8s linear infinite;
+      margin: 0 auto 1rem;
+    }
+
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    .loading p {
+      color: var(--muted); font-size: 0.85rem;
+      font-family: 'IBM Plex Mono', monospace;
+    }
+
+    /* ── RESULTS ─────────────────────────────────────────── */
+    #results { animation: fadeUp 0.3s ease; }
+
+    @keyframes fadeUp {
+      from { opacity: 0; transform: translateY(12px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+
+    /* ── AI INSIGHT BANNER ──────────────────────────────── */
+    .ai-banner {
+      background: linear-gradient(135deg, rgba(91,156,246,0.08), rgba(61,214,195,0.06));
+      border: 1px solid rgba(91,156,246,0.2);
+      border-radius: 10px;
+      padding: 0.9rem 1.2rem;
+      margin-bottom: 1.2rem;
+      display: flex; gap: 10px; align-items: flex-start;
+    }
+
+    .ai-banner .ai-icon {
+      font-size: 1.1rem; flex-shrink: 0; margin-top: 1px;
+    }
+
+    .ai-banner p {
+      font-size: 0.83rem; color: var(--text);
+      line-height: 1.5;
+    }
+
+    .ai-banner strong { color: var(--blue); }
+
+    /* ── PACKAGE CARD ────────────────────────────────────── */
+    .pkg-card {
+      background: var(--ink-2);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      margin-bottom: 1rem;
+      overflow: hidden;
+      transition: border-color 0.2s, box-shadow 0.2s;
+    }
+
+    .pkg-card:hover {
+      border-color: rgba(212,168,83,0.2);
+      box-shadow: 0 4px 24px rgba(0,0,0,0.4);
+    }
+
+    .pkg-header {
+      padding: 1.1rem 1.3rem;
+      display: flex; align-items: flex-start; gap: 1rem;
+      cursor: pointer;
+    }
+
+    .pkg-icon {
+      width: 38px; height: 38px; flex-shrink: 0;
+      background: linear-gradient(135deg, var(--ink-3), var(--ink-2));
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 1rem;
+    }
+
+    .pkg-meta { flex: 1; min-width: 0; }
+
+    .pkg-name {
+      font-family: 'IBM Plex Mono', monospace;
+      font-size: 0.95rem; font-weight: 600;
+      color: var(--text);
+      display: flex; align-items: center; gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .pkg-version {
+      font-size: 0.72rem;
+      background: rgba(212,168,83,0.12);
+      color: var(--gold);
+      border: 1px solid rgba(212,168,83,0.2);
+      padding: 1px 7px; border-radius: 5px;
+    }
+
+    .pkg-desc {
+      font-size: 0.8rem; color: var(--muted);
+      margin-top: 3px; line-height: 1.45;
+    }
+
+    .pkg-stats {
+      display: flex; gap: 1rem; margin-top: 0.5rem; flex-wrap: wrap;
+    }
+
+    .stat-chip {
+      font-size: 0.7rem; color: var(--muted);
+      display: flex; align-items: center; gap: 4px;
+    }
+
+    .stat-chip .dot { width: 5px; height: 5px; border-radius: 50%; background: var(--faint); }
+
+    /* ── HEALTH BADGE ───────────────────────────────────── */
+    .health-badge {
+      padding: 3px 10px; border-radius: 6px;
+      font-size: 0.68rem; font-weight: 700;
+      text-transform: uppercase; letter-spacing: 0.8px;
+      white-space: nowrap;
+    }
+
+    .health-healthy    { background: rgba(82,214,138,0.12); color: var(--green);  border: 1px solid rgba(82,214,138,0.25); }
+    .health-warning    { background: rgba(245,166,35,0.12); color: var(--amber);  border: 1px solid rgba(245,166,35,0.25); }
+    .health-deprecated { background: rgba(242,100,100,0.12); color: var(--red);   border: 1px solid rgba(242,100,100,0.25); }
+    .health-abandoned  { background: rgba(122,132,156,0.12); color: var(--muted); border: 1px solid rgba(122,132,156,0.25); }
+
+    /* ── COMPAT BADGE ───────────────────────────────────── */
+    .compat-badge {
+      font-size: 0.68rem; padding: 3px 8px; border-radius: 5px;
+    }
+
+    .compat-yes { background: rgba(82,214,138,0.1); color: var(--green); border: 1px solid rgba(82,214,138,0.2); }
+    .compat-no  { background: rgba(242,100,100,0.1); color: var(--red);  border: 1px solid rgba(242,100,100,0.2); }
+
+    /* ── EXPAND PANEL ───────────────────────────────────── */
+    .pkg-body {
+      display: none;
+      border-top: 1px solid var(--border);
+    }
+
+    .pkg-body.open { display: block; }
+
+    .pkg-body-inner {
+      padding: 1.2rem 1.3rem;
+    }
+
+    /* ── CODE BLOCK ─────────────────────────────────────── */
+    .code-block {
+      background: var(--ink);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      overflow: hidden;
+      margin-top: 0.8rem;
+    }
+
+    .code-block-header {
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 0.5rem 0.9rem;
+      background: rgba(255,255,255,0.02);
+      border-bottom: 1px solid var(--border);
+      font-size: 0.68rem; font-family: 'IBM Plex Mono', monospace;
+      color: var(--muted); text-transform: uppercase; letter-spacing: 0.8px;
+    }
+
+    .copy-btn {
+      background: none; border: none;
+      color: var(--muted); cursor: pointer;
+      font-size: 0.75rem;
+      transition: color 0.15s;
+    }
+    .copy-btn:hover { color: var(--gold); }
+
+    .code-block pre {
+      padding: 1rem;
+      font-family: 'IBM Plex Mono', monospace;
+      font-size: 0.78rem; line-height: 1.6;
+      color: var(--cyan);
+      overflow-x: auto;
+      white-space: pre;
+    }
+
+    /* ── ACTION BUTTONS ─────────────────────────────────── */
+    .action-row {
+      display: flex; gap: 0.5rem; flex-wrap: wrap;
+      margin-top: 1rem;
+    }
+
+    .btn {
+      padding: 7px 14px;
+      border-radius: 7px;
+      font-size: 0.78rem; font-weight: 500;
+      cursor: pointer; border: none;
+      transition: all 0.15s;
+      display: flex; align-items: center; gap: 5px;
+      font-family: 'Geist', sans-serif;
+    }
+
+    .btn-gold {
+      background: linear-gradient(135deg, var(--gold), #c89640);
+      color: var(--ink);
+    }
+
+    .btn-gold:hover { opacity: 0.9; }
+
+    .btn-outline {
+      background: transparent;
+      border: 1px solid var(--border);
+      color: var(--muted);
+    }
+
+    .btn-outline:hover {
+      border-color: rgba(212,168,83,0.3);
+      color: var(--gold);
+    }
+
+    .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+
+    /* ── SECTION HEADING ─────────────────────────────────── */
+    .section-head {
+      font-family: 'IBM Plex Mono', monospace;
+      font-size: 0.65rem; font-weight: 600;
+      text-transform: uppercase; letter-spacing: 1.2px;
+      color: var(--muted); margin-bottom: 0.5rem;
+    }
+
+    /* ── TAGS ───────────────────────────────────────────── */
+    .tag-list { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
+
+    .tag {
+      font-size: 0.65rem; padding: 2px 7px;
+      background: var(--ink-3); border-radius: 4px;
+      color: var(--faint); border: 1px solid var(--border);
+    }
+
+    /* ── COMPARE TABLE ──────────────────────────────────── */
+    .compare-table {
+      width: 100%; border-collapse: collapse;
+      font-size: 0.8rem; margin-top: 0.8rem;
+    }
+
+    .compare-table th {
+      text-align: left; padding: 0.5rem 0.8rem;
+      font-family: 'IBM Plex Mono', monospace;
+      font-size: 0.65rem; font-weight: 600;
+      text-transform: uppercase; letter-spacing: 0.8px;
+      color: var(--muted);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .compare-table td {
+      padding: 0.6rem 0.8rem;
+      border-bottom: 1px solid var(--border);
+      color: var(--text);
+      vertical-align: middle;
+    }
+
+    .compare-table tr:last-child td { border-bottom: none; }
+
+    .compare-table tr:hover td { background: rgba(255,255,255,0.02); }
+
+    .score-bar {
+      display: flex; align-items: center; gap: 8px;
+    }
+
+    .score-fill {
+      height: 4px; border-radius: 2px;
+      background: linear-gradient(90deg, var(--gold), var(--cyan));
+    }
+
+    .score-num {
+      font-family: 'IBM Plex Mono', monospace;
+      font-size: 0.72rem; color: var(--muted);
+    }
+
+    /* ── VERDICT ─────────────────────────────────────────── */
+    .verdict-box {
+      background: linear-gradient(135deg, rgba(91,156,246,0.06), rgba(61,214,195,0.04));
+      border: 1px solid rgba(91,156,246,0.15);
+      border-radius: 10px;
+      padding: 1rem 1.2rem;
+      margin-top: 1rem;
+    }
+
+    .verdict-box .verdict-label {
+      font-family: 'IBM Plex Mono', monospace;
+      font-size: 0.65rem; font-weight: 600;
+      text-transform: uppercase; letter-spacing: 1px;
+      color: var(--blue); margin-bottom: 0.4rem;
+    }
+
+    .verdict-box p { font-size: 0.83rem; line-height: 1.6; color: var(--text); }
+
+    /* ── GENERATED CODE VIEW ────────────────────────────── */
+    .code-file-tabs {
+      display: flex; gap: 0;
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 0; overflow-x: auto;
+    }
+
+    .code-file-tab {
+      padding: 0.5rem 1rem;
+      font-family: 'IBM Plex Mono', monospace;
+      font-size: 0.72rem; cursor: pointer;
+      color: var(--muted);
+      border-bottom: 2px solid transparent;
+      white-space: nowrap;
+      transition: all 0.15s;
+    }
+
+    .code-file-tab.active { color: var(--cyan); border-bottom-color: var(--cyan); }
+
+    .code-file-content { display: none; }
+    .code-file-content.active { display: block; }
+
+    /* ── STEPS LIST ──────────────────────────────────────── */
+    .steps-list {
+      list-style: none; margin-top: 0.8rem;
+    }
+
+    .steps-list li {
+      display: flex; gap: 10px; align-items: flex-start;
+      padding: 0.5rem 0;
+      border-bottom: 1px solid var(--border);
+      font-size: 0.82rem; color: var(--text);
+    }
+
+    .steps-list li:last-child { border-bottom: none; }
+
+    .step-num {
+      width: 20px; height: 20px;
+      background: var(--gold-glow);
+      border: 1px solid rgba(212,168,83,0.3);
+      border-radius: 50%;
+      display: flex; align-items: center; justify-content: center;
+      font-family: 'IBM Plex Mono', monospace;
+      font-size: 0.62rem; font-weight: 600;
+      color: var(--gold); flex-shrink: 0;
+    }
+
+    /* ── EMPTY / ERROR ───────────────────────────────────── */
+    .empty-msg {
+      text-align: center; padding: 3rem;
+      color: var(--muted); font-size: 0.85rem;
+    }
+
+    .empty-msg .em-icon { font-size: 2rem; margin-bottom: 0.5rem; }
+
+    .error-msg {
+      background: rgba(242,100,100,0.08);
+      border: 1px solid rgba(242,100,100,0.2);
+      border-radius: 10px;
+      padding: 1rem 1.2rem;
+      color: var(--red); font-size: 0.83rem;
+    }
+
+    /* ── FOOTER ──────────────────────────────────────────── */
+    footer {
+      text-align: center;
+      padding: 2rem;
+      color: var(--faint);
+      font-size: 0.72rem;
+      border-top: 1px solid var(--border);
+      margin-top: 3rem;
+    }
+
+    footer a { color: var(--muted); text-decoration: none; }
+    footer a:hover { color: var(--gold); }
+
+    /* ── RESPONSIVE ──────────────────────────────────────── */
+    @media (max-width: 640px) {
+      .pkg-header { flex-direction: column; }
+      .options-row { flex-direction: column; }
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <div class="logo-mark">
+    <div class="logo-icon">📦</div>
+    <span class="logo-text">NuGet <span>Intelligence</span></span>
+  </div>
+  <p>AI-powered package advisor for .NET developers</p>
+</header>
+
+<main>
+
+  <!-- ── SEARCH ──────────────────────────────────────────── -->
+  <section class="search-section">
+    <label class="search-label">Search or describe what you need</label>
+    <div class="search-box">
+      <div class="search-prefix">⌕</div>
+      <input
+        id="searchInput"
+        type="text"
+        placeholder="e.g. Serilog   or   I need JWT auth with refresh tokens"
+        autocomplete="off"
+      />
+      <button class="search-btn" id="searchBtn" onclick="doSearch()">Search</button>
+    </div>
+
+    <div class="options-row">
+      <div class="opt-group">
+        <label>Framework:</label>
+        <select id="tfmSelect">
+          <option value="net8.0" selected>net8.0</option>
+          <option value="net7.0">net7.0</option>
+          <option value="net6.0">net6.0</option>
+          <option value="netstandard2.0">netstandard2.0</option>
+          <option value="net5.0">net5.0</option>
+        </select>
+      </div>
+      <div class="opt-group">
+        <label>Project type:</label>
+        <select id="projectTypeSelect">
+          <option value="webapi" selected>Web API</option>
+          <option value="worker">Worker Service</option>
+          <option value="blazor">Blazor</option>
+          <option value="console">Console</option>
+        </select>
+      </div>
+      <div class="opt-group">
+        <input type="checkbox" id="prereleaseChk"> <label for="prereleaseChk">Include Prerelease</label>
+      </div>
+      <div class="opt-group">
+        <input type="checkbox" id="genCodeChk" checked> <label for="genCodeChk">Auto-generate wiring code</label>
+      </div>
+      <div class="opt-group" style="margin-left:auto;">
+        <label>Max results:</label>
+        <select id="maxResultsSelect">
+          <option value="3">3</option>
+          <option value="5" selected>5</option>
+          <option value="10">10</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="examples">
+      <span class="example-chip" onclick="setExample('I need JWT auth with refresh tokens')">JWT auth + refresh</span>
+      <span class="example-chip" onclick="setExample('background job processing queue')">Background jobs</span>
+      <span class="example-chip" onclick="setExample('structured logging with sinks')">Structured logging</span>
+      <span class="example-chip" onclick="setExample('Serilog')">Serilog</span>
+      <span class="example-chip" onclick="setExample('Microsoft.EntityFrameworkCore')">EF Core</span>
+      <span class="example-chip" onclick="setExample('FluentValidation')">FluentValidation</span>
+      <span class="example-chip" onclick="setExample('rate limiting middleware')">Rate limiting</span>
+      <span class="example-chip" onclick="setExample('Polly')">Polly</span>
+    </div>
+  </section>
+
+  <!-- ── TABS ──────────────────────────────────────────────── -->
+  <div class="tabs">
+    <div class="tab active" onclick="switchTab('search', this)">🔍 Search</div>
+    <div class="tab" onclick="switchTab('compare', this)">⚖ Compare</div>
+    <div class="tab" onclick="switchTab('codegen', this)">⚡ Code Generator</div>
+  </div>
+
+  <!-- ── SEARCH TAB ─────────────────────────────────────────── -->
+  <div id="tab-search">
+    <div class="loading" id="searchLoading">
+      <div class="spinner"></div>
+      <p>Querying NuGet API + AI analysis…</p>
+    </div>
+    <div id="results"></div>
+  </div>
+
+  <!-- ── COMPARE TAB ────────────────────────────────────────── -->
+  <div id="tab-compare" style="display:none;">
+    <label class="search-label">Enter 2–5 package IDs to compare (comma-separated)</label>
+    <div class="search-box" style="margin-bottom:0.8rem">
+      <div class="search-prefix">⚖</div>
+      <input id="compareInput" type="text"
+        placeholder="Serilog, NLog, Microsoft.Extensions.Logging"
+        style="background:transparent;border:none;outline:none;color:var(--text);font-family:Geist,sans-serif;font-size:0.95rem;padding:0.9rem 1rem;flex:1" />
+      <button class="search-btn" onclick="doCompare()">Compare</button>
+    </div>
+    <div class="opt-group" style="margin-bottom:1rem;">
+      <label>Framework:</label>
+      <select id="compareTfm">
+        <option value="net8.0" selected>net8.0</option>
+        <option value="net7.0">net7.0</option>
+        <option value="net6.0">net6.0</option>
+      </select>
+    </div>
+    <div class="loading" id="compareLoading">
+      <div class="spinner"></div>
+      <p>Running comparison analysis…</p>
+    </div>
+    <div id="compareResults"></div>
+  </div>
+
+  <!-- ── CODE GEN TAB ───────────────────────────────────────── -->
+  <div id="tab-codegen" style="display:none;">
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:1rem;margin-bottom:1rem;">
+      <div>
+        <label class="search-label">Package ID</label>
+        <input id="codegenPackage" type="text"
+          placeholder="Microsoft.AspNetCore.Authentication.JwtBearer"
+          style="width:100%;background:var(--ink-2);border:1px solid var(--border);border-radius:8px;color:var(--text);font-family:Geist,sans-serif;font-size:0.88rem;padding:0.7rem 0.9rem;outline:none;" />
+      </div>
+      <div>
+        <label class="search-label">Version</label>
+        <input id="codegenVersion" type="text" placeholder="8.0.0"
+          style="width:100%;background:var(--ink-2);border:1px solid var(--border);border-radius:8px;color:var(--text);font-family:Geist,sans-serif;font-size:0.88rem;padding:0.7rem 0.9rem;outline:none;" />
+      </div>
+    </div>
+    <div class="options-row" style="margin-bottom:1rem;">
+      <div class="opt-group">
+        <label>Project type:</label>
+        <select id="codegenProjectType">
+          <option value="webapi" selected>Web API</option>
+          <option value="worker">Worker Service</option>
+          <option value="blazor">Blazor</option>
+          <option value="console">Console</option>
+        </select>
+      </div>
+      <div class="opt-group">
+        <label>Framework:</label>
+        <select id="codegenTfm">
+          <option value="net8.0" selected>net8.0</option>
+          <option value="net7.0">net7.0</option>
+          <option value="net6.0">net6.0</option>
+        </select>
+      </div>
+    </div>
+    <button class="btn btn-gold" style="margin-bottom:1rem;" onclick="doGenerateCode()">
+      ⚡ Generate Wiring Code
+    </button>
+    <div class="loading" id="codegenLoading">
+      <div class="spinner"></div>
+      <p>AI is writing your setup code…</p>
+    </div>
+    <div id="codegenResults"></div>
+  </div>
+
+</main>
+
+<footer>
+  NuGet Intelligence — Talks to <a href="https://api.nuget.org" target="_blank">api.nuget.org</a> + OpenAI.
+  API docs at <a href="/swagger" target="_blank">/swagger</a>
+</footer>
+
+<script>
+// ── CONFIG ─────────────────────────────────────────────────────────────────────
+// Change this to your deployed API base URL
+const API_BASE = 'http://localhost:5000/api/v1';
+const API_KEY  = 'YOUR_SECRET_API_KEY_HERE'; // or leave empty for dev mode
+
+const headers = {
+  'Content-Type': 'application/json',
+  ...(API_KEY ? { 'X-API-Key': API_KEY } : {})
+};
+
+// ── TAB SWITCHING ──────────────────────────────────────────────────────────────
+let currentTab = 'search';
+
+function switchTab(name, el) {
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  el.classList.add('active');
+  ['search','compare','codegen'].forEach(t => {
+    document.getElementById(`tab-${t}`).style.display = t === name ? 'block' : 'none';
+  });
+  currentTab = name;
+}
+
+// ── EXAMPLES ───────────────────────────────────────────────────────────────────
+function setExample(text) {
+  document.getElementById('searchInput').value = text;
+  doSearch();
+}
+
+// ── SEARCH ─────────────────────────────────────────────────────────────────────
+document.getElementById('searchInput').addEventListener('keydown', e => {
+  if (e.key === 'Enter') doSearch();
+});
+
+async function doSearch() {
+  const query = document.getElementById('searchInput').value.trim();
+  if (!query) return;
+
+  const payload = {
+    query,
+    dotNetVersion: document.getElementById('tfmSelect').value,
+    maxResults: parseInt(document.getElementById('maxResultsSelect').value),
+    includePrerelease: document.getElementById('prereleaseChk').checked,
+    generateWiringCode: document.getElementById('genCodeChk').checked,
+    projectType: document.getElementById('projectTypeSelect').value
+  };
+
+  show('searchLoading'); clear('results');
+
+  try {
+    const resp = await fetch(`${API_BASE}/packages/search`, {
+      method: 'POST', headers, body: JSON.stringify(payload)
+    });
+    const data = await resp.json();
+    hide('searchLoading');
+    if (!resp.ok) { showError('results', data.message || 'Search failed.'); return; }
+    renderSearchResults(data);
+  } catch(e) {
+    hide('searchLoading');
+    showError('results', `Network error: ${e.message}. Is the API running?`);
+  }
+}
+
+function renderSearchResults(data) {
+  const el = document.getElementById('results');
+  let html = '';
+
+  if (data.aiInsight) {
+    html += `<div class="ai-banner">
+      <span class="ai-icon">🤖</span>
+      <p><strong>AI Insight:</strong> ${esc(data.aiInsight)}</p>
+    </div>`;
+  }
+
+  if (!data.recommendations?.length) {
+    html += `<div class="empty-msg"><div class="em-icon">📭</div><p>No packages found for "${esc(data.query)}"</p></div>`;
+    el.innerHTML = html; return;
+  }
+
+  html += `<p style="font-size:0.75rem;color:var(--muted);margin-bottom:0.8rem;">
+    ${data.recommendations.length} package(s) found &nbsp;·&nbsp; ${Math.round(data.elapsedMs)}ms
+    ${data.isNaturalLanguage ? '&nbsp;·&nbsp; <span style="color:var(--blue)">🤖 AI-resolved query</span>' : ''}
+  </p>`;
+
+  data.recommendations.forEach((pkg, i) => {
+    html += renderPkgCard(pkg, i);
+  });
+
+  el.innerHTML = html;
+}
+
+function renderPkgCard(pkg, idx) {
+  const h = pkg.health;
+  const c = pkg.compatibility;
+  const healthClass = `health-${h.level.toLowerCase()}`;
+  const healthLabel = h.isDeprecated ? '⚠ Deprecated' : h.isAbandoned ? '💀 Abandoned' : h.level;
+  const compatClass = c.isCompatible ? 'compat-yes' : 'compat-no';
+  const compatLabel = c.isCompatible ? '✓ Compatible' : '✗ Incompatible';
+  const dl = formatDownloads(pkg.totalDownloads);
+  const lastPub = pkg.lastPublished ? timeSince(pkg.lastPublished) : 'Unknown';
+
+  const icon = getPackageIcon(pkg.id);
+  const snippet = pkg.wiringCodeSnippet || '';
+
+  return `<div class="pkg-card" id="pkg-${idx}">
+    <div class="pkg-header" onclick="toggleCard(${idx})">
+      <div class="pkg-icon">${icon}</div>
+      <div class="pkg-meta">
+        <div class="pkg-name">
+          ${esc(pkg.id)}
+          <span class="pkg-version">${esc(pkg.latestVersion)}</span>
+          <span class="${healthClass} health-badge">${healthLabel}</span>
+          <span class="${compatClass} compat-badge">${compatLabel}</span>
+        </div>
+        <div class="pkg-desc">${esc(pkg.description)}</div>
+        <div class="pkg-stats">
+          <span class="stat-chip"><span class="dot"></span>⬇ ${dl}</span>
+          <span class="stat-chip"><span class="dot"></span>🕐 ${lastPub}</span>
+          ${pkg.projectUrl ? `<span class="stat-chip"><span class="dot"></span><a href="${esc(pkg.projectUrl)}" target="_blank" style="color:var(--blue);text-decoration:none;">Docs ↗</a></span>` : ''}
+        </div>
+        ${pkg.tags?.length ? `<div class="tag-list">${pkg.tags.slice(0,6).map(t=>`<span class="tag">${esc(t)}</span>`).join('')}</div>` : ''}
+      </div>
+    </div>
+    <div class="pkg-body" id="body-${idx}">
+      <div class="pkg-body-inner">
+        ${h.isDeprecated ? `<div class="error-msg" style="margin-bottom:0.8rem;">⚠ Deprecated: ${esc(h.deprecationMessage||'')}${h.replacementPackage ? ` — Use <strong>${esc(h.replacementPackage)}</strong> instead.` : ''}</div>` : ''}
+        ${snippet ? `
+        <div class="section-head">Quick Install</div>
+        <div class="code-block">
+          <div class="code-block-header">
+            <span>shell</span>
+            <button class="copy-btn" onclick="copyCode(event, 'snippet-${idx}')">Copy</button>
+          </div>
+          <pre id="snippet-${idx}">${esc(snippet)}</pre>
+        </div>` : ''}
+        <div class="action-row" style="margin-top:0.8rem;">
+          <button class="btn btn-gold" onclick="analyzePackage('${esc(pkg.id)}')">🔬 Deep Analysis</button>
+          <button class="btn btn-outline" onclick="generateCodeFor('${esc(pkg.id)}', '${esc(pkg.latestVersion)}')">⚡ Generate Code</button>
+          <button class="btn btn-outline" onclick="addToCompare('${esc(pkg.id)}')">⚖ Add to Compare</button>
+        </div>
+      </div>
+    </div>
+  </div>`;
+}
+
+function toggleCard(idx) {
+  const body = document.getElementById(`body-${idx}`);
+  body.classList.toggle('open');
+}
+
+// ── DEEP ANALYSIS ──────────────────────────────────────────────────────────────
+async function analyzePackage(packageId) {
+  const tfm = document.getElementById('tfmSelect').value;
+  show('searchLoading'); clear('results');
+
+  try {
+    const resp = await fetch(`${API_BASE}/packages/${encodeURIComponent(packageId)}/analyze?dotNetVersion=${tfm}`, { headers });
+    const data = await resp.json();
+    hide('searchLoading');
+    if (!resp.ok) { showError('results', data.message || 'Analysis failed.'); return; }
+    renderAnalysis(data);
+  } catch(e) {
+    hide('searchLoading');
+    showError('results', `Error: ${e.message}`);
+  }
+}
+
+function renderAnalysis(d) {
+  const h = d.health; const c = d.compatibility;
+  const healthClass = `health-${h.level.toLowerCase()}`;
+  document.getElementById('results').innerHTML = `
+    <div class="pkg-card">
+      <div class="pkg-header" style="cursor:default;">
+        <div class="pkg-icon" style="width:48px;height:48px;font-size:1.3rem;">${getPackageIcon(d.id)}</div>
+        <div class="pkg-meta">
+          <div class="pkg-name" style="font-size:1.05rem;">
+            ${esc(d.id)} <span class="pkg-version">${esc(d.version)}</span>
+            <span class="${healthClass} health-badge">${h.level}</span>
+          </div>
+          <div class="pkg-desc">${esc(d.description)}</div>
+          <div class="pkg-stats">
+            <span class="stat-chip"><span class="dot"></span>⬇ ${formatDownloads(d.totalDownloads)}</span>
+            ${d.license ? `<span class="stat-chip"><span class="dot"></span>📄 ${esc(d.license)}</span>` : ''}
+            ${d.authors ? `<span class="stat-chip"><span class="dot"></span>👤 ${esc(d.authors)}</span>` : ''}
+          </div>
+        </div>
+      </div>
+      <div class="pkg-body-inner" style="border-top:1px solid var(--border);padding:1.2rem 1.3rem;">
+        ${d.aiSummary ? `
+          <div class="section-head" style="margin-bottom:0.5rem;">🤖 AI Summary</div>
+          <div class="ai-banner" style="margin-bottom:1rem;">
+            <span class="ai-icon">🤖</span><p>${esc(d.aiSummary)}</p>
+          </div>` : ''}
+
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:1rem;margin-bottom:1rem;">
+          <div>
+            <div class="section-head">Health Score</div>
+            <div style="font-size:0.82rem;color:var(--text);margin-top:4px;">
+              Maintenance: <strong>${Math.round(h.maintenanceScore*100)}%</strong> &nbsp;|&nbsp;
+              Last update: <strong>${h.daysSinceLastUpdate}d ago</strong>
+            </div>
+          </div>
+          <div>
+            <div class="section-head">Compatibility</div>
+            <div style="font-size:0.82rem;color:var(--text);margin-top:4px;">
+              ${c.isCompatible
+                ? `<span style="color:var(--green)">✓</span> Compatible with ${esc(c.targetFramework)}`
+                : `<span style="color:var(--red)">✗</span> ${esc(c.compatibilityNote||'Not compatible')}`}
+            </div>
+          </div>
+        </div>
+
+        ${d.dependencies?.length ? `
+          <div class="section-head">Dependencies (${d.dependencies.length})</div>
+          <div style="display:flex;flex-wrap:wrap;gap:4px;margin:4px 0 1rem;">
+            ${d.dependencies.slice(0,15).map(dep=>`<span class="tag">${esc(dep.packageId)} ${esc(dep.versionRange)}</span>`).join('')}
+            ${d.dependencies.length > 15 ? `<span class="tag">+${d.dependencies.length-15} more</span>` : ''}
+          </div>` : ''}
+
+        ${d.wiringCode ? `
+          <div class="section-head">Quick Install</div>
+          <div class="code-block">
+            <div class="code-block-header"><span>shell</span><button class="copy-btn" onclick="copyCode(event,'wiring-code')">Copy</button></div>
+            <pre id="wiring-code">${esc(d.wiringCode)}</pre>
+          </div>` : ''}
+
+        <div class="action-row" style="margin-top:1rem;">
+          <button class="btn btn-gold" onclick="generateCodeFor('${esc(d.id)}','${esc(d.version)}')">⚡ Generate Full Code</button>
+          <button class="btn btn-outline" onclick="doSearch()">← Back to Search</button>
+        </div>
+      </div>
+    </div>`;
+}
+
+// ── COMPARE ─────────────────────────────────────────────────────────────────────
+const compareList = [];
+
+function addToCompare(id) {
+  if (!compareList.includes(id)) compareList.push(id);
+  document.getElementById('compareInput').value = compareList.join(', ');
+  switchTab('compare', document.querySelectorAll('.tab')[1]);
+}
+
+async function doCompare() {
+  const raw = document.getElementById('compareInput').value;
+  const ids = raw.split(',').map(s=>s.trim()).filter(Boolean);
+  if (ids.length < 2) { alert('Enter at least 2 package IDs.'); return; }
+
+  show('compareLoading'); clear('compareResults');
+
+  try {
+    const resp = await fetch(`${API_BASE}/packages/compare`, {
+      method: 'POST', headers,
+      body: JSON.stringify({ packageIds: ids, dotNetVersion: document.getElementById('compareTfm').value })
+    });
+    const data = await resp.json();
+    hide('compareLoading');
+    if (!resp.ok) { showError('compareResults', data.message); return; }
+    renderCompare(data);
+  } catch(e) {
+    hide('compareLoading');
+    showError('compareResults', e.message);
+  }
+}
+
+function renderCompare(data) {
+  let html = `<table class="compare-table">
+    <thead><tr>
+      <th>Package</th><th>Version</th><th>Downloads</th>
+      <th>Last Updated</th><th>Health</th><th>Compat</th><th>Score</th>
+    </tr></thead><tbody>`;
+
+  data.packages.forEach(p => {
+    const hc = `health-${p.health.level.toLowerCase()}`;
+    html += `<tr>
+      <td><span style="font-family:IBM Plex Mono,monospace;font-weight:600;">${esc(p.id)}</span></td>
+      <td><span class="pkg-version">${esc(p.version)}</span></td>
+      <td>${formatDownloads(p.totalDownloads)}</td>
+      <td>${p.lastPublished ? timeSince(p.lastPublished) : '—'}</td>
+      <td><span class="${hc} health-badge">${p.health.level}</span></td>
+      <td>${p.compatibility.isCompatible
+        ? `<span style="color:var(--green)">✓</span>`
+        : `<span style="color:var(--red)">✗</span>`}</td>
+      <td>
+        <div class="score-bar">
+          <div class="score-fill" style="width:${p.score}px;"></div>
+          <span class="score-num">${p.score}</span>
+        </div>
+      </td>
+    </tr>`;
+  });
+
+  html += `</tbody></table>`;
+
+  if (data.aiVerdict) {
+    html += `<div class="verdict-box">
+      <div class="verdict-label">🤖 AI Verdict</div>
+      <p>${esc(data.aiVerdict)}</p>
+    </div>`;
+  }
+
+  document.getElementById('compareResults').innerHTML = html;
+}
+
+// ── CODE GENERATION ─────────────────────────────────────────────────────────────
+function generateCodeFor(packageId, version) {
+  document.getElementById('codegenPackage').value = packageId;
+  document.getElementById('codegenVersion').value = version;
+  switchTab('codegen', document.querySelectorAll('.tab')[2]);
+  doGenerateCode();
+}
+
+async function doGenerateCode() {
+  const packageId = document.getElementById('codegenPackage').value.trim();
+  const version   = document.getElementById('codegenVersion').value.trim();
+  if (!packageId || !version) { alert('Package ID and Version are required.'); return; }
+
+  show('codegenLoading'); clear('codegenResults');
+
+  try {
+    const resp = await fetch(`${API_BASE}/packages/generate-code`, {
+      method: 'POST', headers,
+      body: JSON.stringify({
+        packageId, packageVersion: version,
+        projectType: document.getElementById('codegenProjectType').value,
+        dotNetVersion: document.getElementById('codegenTfm').value
+      })
+    });
+    const data = await resp.json();
+    hide('codegenLoading');
+    if (!resp.ok) { showError('codegenResults', data.message); return; }
+    renderCodeGen(data);
+  } catch(e) {
+    hide('codegenLoading');
+    showError('codegenResults', e.message);
+  }
+}
+
+function renderCodeGen(data) {
+  let html = `<div class="pkg-card">
+    <div class="pkg-header" style="cursor:default;">
+      <div class="pkg-icon">⚡</div>
+      <div class="pkg-meta">
+        <div class="pkg-name">${esc(data.packageId)} <span class="pkg-version">${esc(data.packageVersion)}</span></div>
+        <div class="pkg-desc">Generated for ${esc(data.projectType)} · ${esc(data.files?.length || 0)} file(s)</div>
+      </div>
+    </div>
+    <div style="border-top:1px solid var(--border);">`;
+
+  if (data.steps?.length) {
+    html += `<div style="padding:1rem 1.3rem;">
+      <div class="section-head">Setup Steps</div>
+      <ul class="steps-list">
+        ${data.steps.map((s,i)=>`<li><span class="step-num">${i+1}</span><span>${esc(s)}</span></li>`).join('')}
+      </ul>
+    </div>`;
+  }
+
+  if (data.files?.length) {
+    html += `<div style="border-top:1px solid var(--border);">
+      <div class="code-file-tabs">
+        ${data.files.map((f,i)=>`<div class="code-file-tab ${i===0?'active':''}" onclick="switchCodeTab(${i}, this)">${esc(f.fileName)}</div>`).join('')}
+      </div>
+      ${data.files.map((f,i)=>`
+        <div class="code-file-content ${i===0?'active':''}" id="cfile-${i}">
+          <div class="code-block" style="border-radius:0;border-left:none;border-right:none;border-bottom:none;">
+            <div class="code-block-header">
+              <span>${esc(f.language)} · ${esc(f.purpose)}</span>
+              <button class="copy-btn" onclick="copyCode(event,'cfile-code-${i}')">Copy</button>
+            </div>
+            <pre id="cfile-code-${i}">${esc(f.content)}</pre>
+          </div>
+        </div>`).join('')}
+    </div>`;
+  }
+
+  if (data.notes) {
+    html += `<div style="padding:1rem 1.3rem;border-top:1px solid var(--border);">
+      <div class="section-head">Notes</div>
+      <p style="font-size:0.82rem;color:var(--text);margin-top:4px;line-height:1.6;">${esc(data.notes)}</p>
+    </div>`;
+  }
+
+  html += `</div></div>`;
+  document.getElementById('codegenResults').innerHTML = html;
+}
+
+function switchCodeTab(idx, el) {
+  document.querySelectorAll('.code-file-tab').forEach(t => t.classList.remove('active'));
+  document.querySelectorAll('.code-file-content').forEach(c => c.classList.remove('active'));
+  el.classList.add('active');
+  document.getElementById(`cfile-${idx}`).classList.add('active');
+}
+
+// ── UTILITIES ─────────────────────────────────────────────────────────────────
+function formatDownloads(n) {
+  if (!n) return '0';
+  if (n >= 1_000_000_000) return (n/1_000_000_000).toFixed(1) + 'B';
+  if (n >= 1_000_000) return (n/1_000_000).toFixed(1) + 'M';
+  if (n >= 1_000) return (n/1_000).toFixed(1) + 'K';
+  return n.toString();
+}
+
+function timeSince(isoDate) {
+  const d = new Date(isoDate);
+  const days = Math.floor((Date.now() - d) / 86400000);
+  if (days < 1) return 'today';
+  if (days < 30) return `${days}d ago`;
+  if (days < 365) return `${Math.floor(days/30)}mo ago`;
+  return `${Math.floor(days/365)}yr ago`;
+}
+
+function getPackageIcon(id) {
+  const icons = {
+    'serilog': '📋', 'nlog': '📋', 'log4net': '📋',
+    'newtonsoft': '🔄', 'system.text.json': '🔄',
+    'entityframeworkcore': '🗄', 'entityframework': '🗄', 'dapper': '🗄',
+    'microsoft.aspnetcore': '🌐', 'swashbuckle': '📖',
+    'polly': '🔁', 'refit': '🔌', 'fluentvalidation': '✅',
+    'automapper': '🗺', 'mediatr': '📨', 'hangfire': '⏰',
+    'signalr': '📡', 'grpc': '⚡',
+  };
+  const lower = id.toLowerCase();
+  for (const [k, v] of Object.entries(icons)) {
+    if (lower.includes(k)) return v;
+  }
+  return '📦';
+}
+
+function esc(str) {
+  if (!str) return '';
+  return str.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')
+            .replace(/"/g,'&quot;').replace(/'/g,'&#39;');
+}
+
+function show(id) { document.getElementById(id).style.display = 'block'; }
+function hide(id) { document.getElementById(id).style.display = 'none'; }
+function clear(id) { document.getElementById(id).innerHTML = ''; }
+
+function showError(id, msg) {
+  document.getElementById(id).innerHTML = `<div class="error-msg">⚠ ${esc(msg)}</div>`;
+}
+
+function copyCode(event, id) {
+  const pre = document.getElementById(id);
+  if (!pre) return;
+  navigator.clipboard.writeText(pre.innerText).then(() => {
+    event.target.textContent = 'Copied!';
+    setTimeout(() => event.target.textContent = 'Copy', 1500);
+  });
+}
+</script>
+</body>
+</html>
